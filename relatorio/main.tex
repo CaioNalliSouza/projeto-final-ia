@@ -1,0 +1,662 @@
+% =====================================================================
+%  Relatório Final — Modelagem de Análise e Aquisição de Padrões em IA
+%  UniSales 2026/2 — Compilar no Overleaf com pdfLaTeX (+ BibTeX)
+% =====================================================================
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+% Português (o Overleaf possui o pacote; o \IfFileExists evita erro em instalações mínimas)
+\IfFileExists{portuges.ldf}{\usepackage[brazil]{babel}}{\usepackage[english]{babel}}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{amsmath,amssymb}
+\usepackage{float}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{xcolor}
+\usepackage[round,authoryear]{natbib}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\usepackage{url}
+\usepackage{setspace}
+\onehalfspacing
+\setlength{\parskip}{0.3em}
+\usepackage{microtype}
+\setlength{\emergencystretch}{3em}
+
+% Nomes em português (redundante quando o babel 'brazil' está disponível)
+\addto\captionsenglish{%
+  \renewcommand{\abstractname}{Resumo}%
+  \renewcommand{\refname}{Refer\^encias Bibliogr\'aficas}%
+  \renewcommand{\figurename}{Figura}%
+  \renewcommand{\tablename}{Tabela}%
+  \renewcommand{\contentsname}{Sum\'ario}}
+\addto\captionsbrazil{\renewcommand{\refname}{Refer\^encias Bibliogr\'aficas}}
+
+\graphicspath{{figuras/}}
+\newcommand{\aluno}{Caio Nalli de Souza}
+\newcommand{\github}{\url{https://github.com/CaioNalliSouza/projeto-final-ia}}
+
+\title{\textbf{Sistema Inteligente para An\'alise e Classifica\c{c}\~ao de Padr\~oes em Imagens de Diagn\'ostico:}\\[0.3em]
+\large classifica\c{c}\~ao de tumores de mama a partir de atributos morfol\'ogicos extra\'idos de imagens de pun\c{c}\~ao aspirativa por agulha fina}
+\author{\aluno\\[0.2em]
+\small Curso de Sistemas de Informa\c{c}\~ao -- 8\textordmasculine{} per\'iodo -- Centro Universit\'ario Salesiano (UniSales)\\
+\small Disciplina: Modelagem de An\'alise e Aquisi\c{c}\~ao de Padr\~oes em IA -- Prof. Alexandre Barbosa de Souza\\
+\small Reposit\'orio:\\ \small\github}
+\date{Vit\'oria/ES -- novembro de 2026}
+
+\begin{document}
+\maketitle
+
+% ---------------------------------------------------------------------
+\begin{abstract}
+\noindent O c\^ancer de mama \'e o tipo de c\^ancer mais incidente entre as mulheres brasileiras, e o diagn\'ostico
+precoce e preciso \'e decisivo para o tratamento. Este trabalho desenvolve um sistema de reconhecimento de padr\~oes
+que classifica n\'odulos de mama como \textbf{benignos} ou \textbf{malignos} a partir de 30 atributos morfol\'ogicos
+de n\'ucleos celulares extra\'idos de imagens digitalizadas de pun\c{c}\~ao aspirativa por agulha fina (base
+\textit{Breast Cancer Wisconsin -- Diagnostic}, 569 amostras). O ciclo completo foi implementado: aquisi\c{c}\~ao,
+an\'alise explorat\'oria, pr\'e-processamento com padroniza\c{c}\~ao, redu\c{c}\~ao de dimensionalidade por PCA e LDA,
+e a compara\c{c}\~ao de tr\^es paradigmas de aprendizado: \textbf{supervisionado} (Regress\~ao Log\'istica, SVM, KNN e
+\'Arvore de Decis\~ao, ajustados por \textit{GridSearchCV}), \textbf{aprendizado profundo} (rede neural MLP) e
+\textbf{n\~ao supervisionado} (K-Means). A avalia\c{c}\~ao usou valida\c{c}\~ao cruzada estratificada e um conjunto de
+teste reservado. A Regress\~ao Log\'istica obteve o melhor desempenho no teste (acur\'acia de 98,2\%, precis\~ao de
+100\%, \textit{recall} de 95,2\%, F1 de 0,976 e AUC de 0,998). A MLP empatou com os melhores modelos na valida\c{c}\~ao
+cruzada (F1 = 0,964), mas mostrou maior instabilidade entre inicializa\c{c}\~oes. O K-Means, sem usar r\'otulos,
+reencontrou grande parte da divis\~ao entre as classes (ARI = 0,62; acur\'acia ap\'os mapeamento de 89,5\%). A an\'alise
+de erros mostrou que as falhas se concentram em tumores na fronteira entre as classes; tamb\'em s\~ao discutidos o
+ajuste do limiar de decis\~ao e as implica\c{c}\~oes \'eticas do uso desse sistema como apoio ao diagn\'ostico.
+
+\vspace{0.5em}
+\noindent\textbf{Palavras-chave:} reconhecimento de padr\~oes; c\^ancer de mama; aprendizado de m\'aquina; PCA; LDA;
+redes neurais; K-Means.
+
+\vspace{0.8em}
+\noindent\textbf{Abstract.} This work builds a pattern recognition system that classifies breast masses as benign or
+malignant from 30 nuclear features computed from digitized fine needle aspirate images (Wisconsin Diagnostic Breast
+Cancer dataset). The pipeline covers data acquisition, exploratory analysis, standardization, PCA and LDA, and compares
+supervised models (logistic regression, SVM, KNN, decision tree), a multilayer perceptron and K-Means clustering.
+Logistic regression achieved the best test results (accuracy 98.2\%, F1 0.976, AUC 0.998). Errors concentrate on
+borderline tumors; the decision threshold and the ethical implications of decision-support use are discussed.
+\end{abstract}
+
+% ---------------------------------------------------------------------
+\section{Introdu\c{c}\~ao}
+
+O reconhecimento de padr\~oes permite que sistemas computacionais aprendam regularidades a partir de dados e as usem
+para tomar decis\~oes ou fazer previs\~oes \citep{duda2001,bishop2006}. Uma das aplica\c{c}\~oes de maior impacto
+social \'e o apoio ao diagn\'ostico m\'edico. Segundo o Instituto Nacional de C\^ancer, s\~ao esperados
+\textbf{78.610 novos casos de c\^ancer de mama por ano} no Brasil no tri\^enio 2026--2028, o que corresponde a cerca
+de 30\% dos diagn\'osticos de c\^ancer em mulheres quando exclu\'idos os tumores de pele n\~ao melanoma
+\citep{inca2026}.
+
+Um dos exames usados na investiga\c{c}\~ao de n\'odulos mam\'arios \'e a \textbf{pun\c{c}\~ao aspirativa por agulha
+fina} (PAAF, ou FNA em ingl\^es): uma pequena amostra de c\'elulas \'e retirada e observada ao microsc\'opio.
+A an\'alise visual das c\'elulas depende da experi\^encia do patologista e pode ser subjetiva. Uma alternativa
+\'e extrair automaticamente medidas da imagem, como tamanho, forma e textura dos n\'ucleos celulares, e
+usar algoritmos de aprendizado de m\'aquina para reconhecer os padr\~oes que distinguem tumores benignos de
+malignos \citep{street1993}.
+
+\textbf{Objetivo geral.} Desenvolver um sistema de IA capaz de classificar tumores de mama como benignos ou malignos
+a partir de atributos extra\'idos de imagens de PAAF, cobrindo todo o ciclo de vida de um projeto de ci\^encia de
+dados e documentando cada etapa.
+
+\textbf{Objetivos espec\'ificos.} (i) Adquirir e compreender uma base de dados p\'ublica, incluindo origem, formato e
+vieses; (ii) aplicar t\'ecnicas de limpeza, codifica\c{c}\~ao, padroniza\c{c}\~ao e redu\c{c}\~ao de dimensionalidade
+(PCA e LDA); (iii) implementar, ajustar e comparar modelos de tr\^es paradigmas (supervisionado, aprendizado profundo
+e n\~ao supervisionado); (iv) avaliar os modelos com m\'etricas adequadas e valida\c{c}\~ao cruzada; e (v) discutir
+os resultados, as limita\c{c}\~oes e as implica\c{c}\~oes \'eticas do sistema.
+
+O restante do texto est\'a organizado assim: a Se\c{c}\~ao~\ref{sec:relacionados} resume trabalhos relacionados; a
+Se\c{c}\~ao~\ref{sec:metodologia} descreve a base de dados, o pr\'e-processamento, os modelos e as m\'etricas; a
+Se\c{c}\~ao~\ref{sec:resultados} apresenta e discute os resultados; a Se\c{c}\~ao~\ref{sec:etica} trata das
+quest\~oes \'eticas; e a Se\c{c}\~ao~\ref{sec:conclusao} conclui o trabalho.
+
+% ---------------------------------------------------------------------
+\section{Trabalhos Relacionados}\label{sec:relacionados}
+
+A base usada neste trabalho foi criada por \citet{street1993}, que desenvolveram um sistema interativo de
+processamento de imagens para segmentar os n\'ucleos celulares nas l\^aminas de PAAF e calcular dez
+caracter\'isticas de cada n\'ucleo. Os autores e \citet{mangasarian1995} usaram programa\c{c}\~ao linear para
+construir planos separadores. A documenta\c{c}\~ao da base registra acur\'acia estimada de 97,5\% em valida\c{c}\~ao
+cruzada de 10 dobras usando apenas tr\^es atributos \citep{uci_wdbc}. Esse resultado j\'a indicava que o problema
+\'e aproximadamente \textbf{linearmente separ\'avel}.
+
+\citet{akay2009} combinou m\'aquinas de vetores de suporte (SVM) com sele\c{c}\~ao de atributos na base original de
+Wisconsin (WBCD) e obteve acur\'acia de 99,51\% com um modelo de cinco atributos. \citet{agarap2018} comparou seis
+algoritmos na mesma base deste trabalho (WDBC): GRU-SVM, regress\~ao linear, MLP, vizinhos mais pr\'oximos,
+regress\~ao \textit{softmax} e SVM. Todos superaram 90\% de acur\'acia de teste, com destaque para a MLP (cerca de
+99\%). Esse estudo usou, por\'em, uma \'unica divis\~ao 70/30, e resultados de divis\~ao \'unica s\~ao sens\'iveis
+ao sorteio. Por isso, aqui foram usadas valida\c{c}\~ao cruzada e an\'alise de sensibilidade \`a semente aleat\'oria.
+
+Em dados tabulares de forma geral, \citet{grinsztajn2022} mostraram que redes neurais profundas raramente superam
+modelos mais simples, sobretudo em bases pequenas. Esse resultado ajuda a interpretar a compara\c{c}\~ao entre a MLP
+e os modelos cl\'assicos apresentada na Se\c{c}\~ao~\ref{sec:resultados}.
+
+Em rela\c{c}\~ao a esses trabalhos, a contribui\c{c}\~ao deste projeto \'e did\'atica e metodol\'ogica: ele integra
+em um \'unico \textit{pipeline} reprodut\'ivel os tr\^es paradigmas de aprendizado, mede o impacto de cada etapa de
+pr\'e-processamento e analisa os casos de erro e o custo assim\'etrico dos erros em um contexto cl\'inico.
+
+% ---------------------------------------------------------------------
+\section{Metodologia}\label{sec:metodologia}
+
+Todo o c\'odigo foi escrito em Python com as bibliotecas \textit{scikit-learn} \citep{pedregosa2011},
+\textit{pandas}, \textit{NumPy}, \textit{Matplotlib} e \textit{Seaborn}. Ele est\'a em um \textit{notebook} Jupyter
+comentado, dispon\'ivel no reposit\'orio p\'ublico do projeto. Uma semente fixa (\texttt{random\_state = 42}) garante
+a reprodutibilidade. A Figura~\ref{fig:pipeline} resume as etapas.
+
+\begin{figure}[H]
+\centering
+\small
+\setlength{\fboxsep}{4pt}
+\fbox{Aquisi\c{c}\~ao}\,$\rightarrow$\,\fbox{EDA}\,$\rightarrow$\,\fbox{Pr\'e-processamento}\,$\rightarrow$\,\fbox{PCA / LDA}\,$\rightarrow$\\[0.5em]
+\fbox{Modelagem + GridSearchCV}\,$\rightarrow$\,\fbox{Avalia\c{c}\~ao}\,$\rightarrow$\,\fbox{An\'alise de erros e \'etica}
+\caption{Etapas do \textit{pipeline} desenvolvido.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{Base de Dados}
+
+Foi usada a base \textit{Breast Cancer Wisconsin (Diagnostic)} -- WDBC \citep{uci_wdbc}, disponibilizada no
+\textit{UCI Machine Learning Repository} e distribu\'ida com o \textit{scikit-learn} (fun\c{c}\~ao
+\texttt{load\_breast\_cancer}). A aquisi\c{c}\~ao foi feita por essa fun\c{c}\~ao, e os dados foram gravados em
+\texttt{data/wdbc.csv} no formato original (coluna \texttt{diagnosis} com os valores M/B).
+
+\textbf{Origem e atributos.} Cada uma das \textbf{569 amostras} corresponde a uma imagem digitalizada de PAAF de um
+n\'odulo de mama de uma paciente dos Hospitais da Universidade de Wisconsin (EUA). Ap\'os a segmenta\c{c}\~ao dos
+n\'ucleos, foram calculadas dez caracter\'isticas (Tabela~\ref{tab:atributos}). Para cada uma, registraram-se a
+m\'edia, o erro padr\~ao e o ``pior'' valor (m\'edia dos tr\^es maiores) entre os n\'ucleos da imagem, o que resulta
+em \textbf{30 atributos num\'ericos cont\'inuos}.
+
+\textbf{Alvo.} O diagn\'ostico confirmado: \textbf{357 benignos (62,7\%)} e \textbf{212 malignos (37,3\%)}.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Caracter\'isticas dos n\'ucleos celulares medidas em cada imagem \citep{street1993}.}
+\label{tab:atributos}
+\begin{tabular}{ll}
+\toprule
+\textbf{Caracter\'istica} & \textbf{Descri\c{c}\~ao} \\
+\midrule
+\textit{radius} & m\'edia das dist\^ancias do centro aos pontos do contorno \\
+\textit{texture} & desvio-padr\~ao dos n\'iveis de cinza \\
+\textit{perimeter}, \textit{area} & per\'imetro e \'area do n\'ucleo \\
+\textit{smoothness} & varia\c{c}\~ao local no comprimento dos raios \\
+\textit{compactness} & per\'imetro$^2$ / \'area $-$ 1 \\
+\textit{concavity} & gravidade das por\c{c}\~oes c\^oncavas do contorno \\
+\textit{concave points} & n\'umero de por\c{c}\~oes c\^oncavas do contorno \\
+\textit{symmetry} & simetria do n\'ucleo \\
+\textit{fractal dimension} & ``aproxima\c{c}\~ao da linha costeira'' $-$ 1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Qualidade e explora\c{c}\~ao (EDA).} A base n\~ao tem valores ausentes nem registros duplicados. Os
+atributos t\^em escalas muito diferentes: \textit{mean area} varia de cerca de 144 a 2.501, enquanto
+\textit{mean smoothness} fica em torno de 0,1. Os atributos de tamanho (\textit{radius}, \textit{perimeter},
+\textit{area}) e de irregularidade do contorno (\textit{concavity}, \textit{concave points}) separam bem as classes,
+enquanto \textit{smoothness}, \textit{symmetry} e \textit{fractal dimension} se sobrep\~oem bastante
+(Figura~\ref{fig:densidades}). Pela regra de Tukey ($1{,}5\times$IQR), 171 amostras t\^em ao menos um valor
+at\'ipico, e 67\% delas s\~ao malignas. Esses valores representam tumores grandes e irregulares, ou seja,
+informa\c{c}\~ao cl\'inica real, e por isso n\~ao foram removidos. H\'a forte \textbf{multicolinearidade}: 21 pares
+de atributos t\^em $|r|>0{,}9$, como \textit{mean radius} $\times$ \textit{mean perimeter} ($r=0{,}998$), o que
+motiva a redu\c{c}\~ao de dimensionalidade.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{02_densidades_por_classe.png}
+\caption{Densidade dos dez atributos \textit{mean} por classe (verde: benigno; vermelho: maligno).}
+\label{fig:densidades}
+\end{figure}
+
+\textbf{Vieses e limita\c{c}\~oes da base.} (i) As amostras v\^em de uma \'unica institui\c{c}\~ao norte-americana, no
+in\'icio da d\'ecada de 1990, com um protocolo de preparo e um equipamento de imagem espec\'ificos. (ii) A base n\~ao
+traz informa\c{c}\~oes demogr\'aficas (idade, etnia), ent\~ao n\~ao \'e poss\'ivel verificar se o desempenho \'e
+igual entre grupos de pacientes. (iii) Os atributos dependem de uma segmenta\c{c}\~ao semiautom\'atica feita por um
+operador. (iv) A propor\c{c}\~ao de malignos (37\%) reflete os casos encaminhados para bi\'opsia, e n\~ao a
+popula\c{c}\~ao geral.
+
+\subsection{Pr\'e-processamento}
+
+As transforma\c{c}\~oes foram encapsuladas em um \texttt{Pipeline} do \textit{scikit-learn}. Assim, imputa\c{c}\~ao,
+padroniza\c{c}\~ao e redu\c{c}\~ao s\~ao ajustadas \textbf{apenas nos dados de treino} de cada dobra, o que evita
+vazamento de informa\c{c}\~ao (\textit{data leakage}) para a valida\c{c}\~ao e o teste \citep{geron2021}.
+
+\begin{itemize}
+\item \textbf{Divis\~ao treino/teste:} 80\% para treino (455 amostras) e 20\% para teste (114 amostras), com
+estratifica\c{c}\~ao pela classe (37,4\% e 36,8\% de malignos, respectivamente). O teste s\'o foi usado na
+avalia\c{c}\~ao final.
+\item \textbf{Dados ausentes:} \texttt{SimpleImputer} com a mediana. Na base atual ele n\~ao altera nenhum valor, mas
+torna o sistema robusto a dados novos incompletos; a mediana \'e pouco sens\'ivel a valores at\'ipicos.
+\item \textbf{Vari\'avel categ\'orica:} o alvo foi codificado com \texttt{LabelEncoder} (B $\rightarrow$ 0,
+M $\rightarrow$ 1). O tumor maligno \'e a \textbf{classe positiva}.
+\item \textbf{Padroniza\c{c}\~ao:} \texttt{StandardScaler}, que transforma cada atributo para m\'edia 0 e
+desvio-padr\~ao 1 ($z=(x-\mu)/\sigma$). Isso \'e necess\'ario para modelos baseados em dist\^ancia ou margem.
+\item \textbf{PCA} \citep{jolliffe2016}: proje\c{c}\~ao n\~ao supervisionada nas dire\c{c}\~oes ortogonais de
+m\'axima vari\^ancia. A primeira componente explica 44,6\% da vari\^ancia, as duas primeiras explicam 63,1\%, e
+\textbf{10 componentes} preservam 95\% (Figura~\ref{fig:pca_lda}a). As maiores cargas da PC1 est\~ao nos atributos de
+concavidade, compacidade e tamanho, ou seja, a principal fonte de varia\c{c}\~ao \'e o tamanho e a irregularidade
+do n\'ucleo.
+\item \textbf{LDA} \citep{fisher1936}: proje\c{c}\~ao supervisionada que maximiza a raz\~ao entre a vari\^ancia
+entre classes e a vari\^ancia dentro das classes. Com duas classes, gera no m\'aximo uma componente. Mesmo
+reduzindo 30 atributos a uma dimens\~ao, o LDA separa as classes quase perfeitamente (Figura~\ref{fig:pca_lda}b).
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{05_pca.png}\\[0.3em]
+\includegraphics[width=\textwidth]{06_lda.png}
+\caption{(a) Acima: vari\^ancia explicada pelo PCA e proje\c{c}\~ao do treino nas duas primeiras componentes.
+(b) Abaixo: proje\c{c}\~ao LDA em uma dimens\~ao, no treino e no teste.}
+\label{fig:pca_lda}
+\end{figure}
+
+\subsection{Modelos}
+
+\subsubsection{Modelo supervisionado (obrigat\'orio)}
+
+Foram avaliados quatro algoritmos cl\'assicos \citep{james2013,faceli2021}, cada um com ajuste de
+hiperpar\^ametros por \texttt{GridSearchCV}. A busca usou valida\c{c}\~ao cruzada estratificada de 5 dobras no treino
+e o \textbf{F1 da classe maligna} como m\'etrica. O uso ou n\~ao do PCA (95\% da vari\^ancia) tamb\'em entrou na busca
+como hiperpar\^ametro.
+
+\begin{itemize}
+\item \textbf{Regress\~ao Log\'istica:} modelo linear que estima $P(\text{maligno}\mid\mathbf{x})=\sigma(\mathbf{w}^\top
+\mathbf{x}+b)$. \'E interpret\'avel, pois os coeficientes indicam o peso de cada atributo. Grade:
+$C\in\{0{,}01;\ 0{,}1;\ 1;\ 10;\ 100\}$ (inverso da regulariza\c{c}\~ao L2) e pesos de classe \{nenhum,
+balanceado\}.
+\item \textbf{SVM:} encontra o hiperplano de margem m\'axima, e o \textit{kernel} RBF permite fronteiras
+n\~ao lineares. Grade: \textit{kernel} \{linear, RBF\}, $C\in\{0{,}1;1;10;100\}$, $\gamma\in\{$\textit{scale};
+0{,}01; 0{,}001$\}$.
+\item \textbf{KNN:} classifica pela maioria dos $k$ vizinhos mais pr\'oximos. Grade: $k\in\{3,5,7,9,11,15\}$,
+pesos \{uniforme, dist\^ancia\}, m\'etrica Manhattan ($p=1$) ou Euclidiana ($p=2$).
+\item \textbf{\'Arvore de Decis\~ao:} parti\c{c}\~oes recursivas por limiares nos atributos. Grade: crit\'erio
+\{Gini, entropia\}, profundidade m\'axima \{3, 4, 5, 6, ilimitada\}, m\'inimo de amostras por folha \{1, 3, 5\}.
+\end{itemize}
+
+O modelo com maior F1 na busca foi escolhido como o \textbf{modelo supervisionado principal}. Os outros tr\^es
+servem de refer\^encia.
+
+\subsubsection{Modelo de aprendizado profundo (escolhido): rede neural MLP}
+
+Foi escolhida uma \textbf{Perceptron Multicamadas (MLP)}, rede neural \textit{feed-forward} totalmente conectada,
+porque os dados s\~ao tabulares (vetores de 30 atributos). Arquiteturas convolucionais (CNN) ou recorrentes (RNN)
+pressup\~oem estrutura espacial ou sequencial, que n\~ao existe aqui. A rede usa ativa\c{c}\~ao ReLU nas camadas
+ocultas, sa\'ida log\'istica, perda de entropia cruzada, otimizador Adam \citep{kingma2015}, regulariza\c{c}\~ao L2
+($\alpha$) e \textit{early stopping} (10\% do treino como valida\c{c}\~ao interna, parada ap\'os 30 \'epocas sem
+melhora). Grade: camadas ocultas \{(16), (32), (64), (32, 16), (64, 32)\}, $\alpha\in\{10^{-4},10^{-3},10^{-2},10^{-1}\}$
+e taxa de aprendizado \{$10^{-3}$, $10^{-2}$\}, num total de 40 combina\c{c}\~oes.
+
+\subsubsection{Modelo n\~ao supervisionado (b\^onus): K-Means}
+
+O \textbf{K-Means} \citep{lloyd1982} particiona os dados em $k$ grupos minimizando a soma das dist\^ancias
+quadr\'aticas de cada ponto ao centr\'oide do seu grupo (in\'ercia). Ele foi treinado \textbf{sem os r\'otulos}, nos
+dados padronizados, com 20 inicializa\c{c}\~oes. O valor de $k$ foi escolhido pelo m\'etodo do cotovelo e pelo
+coeficiente de Silhouette ($k$ de 2 a 10). O objetivo \'e verificar se os agrupamentos naturais dos dados coincidem
+com o diagn\'ostico. Para compar\'a-lo aos classificadores, cada grupo recebeu o r\'otulo da classe majorit\'aria
+no treino. O modelo tamb\'em foi testado no espa\c{c}o reduzido pelo PCA.
+
+\subsection{M\'etricas de Avalia\c{c}\~ao}
+
+\textbf{Paradigmas supervisionado e MLP.} Com VP, VN, FP e FN sendo verdadeiros/falsos positivos/negativos
+(positivo = maligno):
+\begin{align*}
+\text{Acur\'acia}&=\frac{VP+VN}{VP+VN+FP+FN}, &
+\text{Precis\~ao}&=\frac{VP}{VP+FP},\\[0.4em]
+\text{Recall}&=\frac{VP}{VP+FN}, &
+F_1&=2\cdot\frac{\text{Precis\~ao}\cdot\text{Recall}}{\text{Precis\~ao}+\text{Recall}}.
+\end{align*}
+Tamb\'em foram usadas a \textbf{matriz de confus\~ao} e a \textbf{curva ROC} com sua \'area (AUC), que mede a
+capacidade de ordenar malignos acima de benignos em todos os limiares. Em triagem de c\^ancer, o \textbf{falso
+negativo} (maligno classificado como benigno) \'e o erro mais grave, por isso o \textit{recall} recebeu aten\c{c}\~ao
+especial. A acur\'acia sozinha \'e enganosa com classes desbalanceadas: um modelo que sempre responde ``benigno''
+teria 62,7\% de acur\'acia.
+
+\textbf{Paradigma n\~ao supervisionado.} M\'etricas internas, que n\~ao usam r\'otulos: \textbf{Silhouette}
+\citep{rousseeuw1987}, entre $-1$ e $1$, que compara a coes\~ao de cada ponto com o pr\'oprio grupo e sua
+separa\c{c}\~ao do grupo vizinho; \textbf{Davies-Bouldin} (menor \'e melhor); e \textbf{Calinski-Harabasz} (maior
+\'e melhor). M\'etricas externas, que usam o diagn\'ostico apenas para avaliar: \textbf{\'Indice de Rand Ajustado
+(ARI)} \citep{hubert1985}, \textbf{homogeneidade} e \textbf{completude}.
+
+\textbf{Valida\c{c}\~ao.} Valida\c{c}\~ao cruzada estratificada de 5 dobras dentro do \textit{GridSearchCV}, seguida
+de \textbf{valida\c{c}\~ao cruzada estratificada de 10 dobras} dos modelos ajustados (m\'edia $\pm$ desvio-padr\~ao)
+e avalia\c{c}\~ao final \'unica no conjunto de teste reservado.
+
+% ---------------------------------------------------------------------
+\section{Resultados e Discuss\~ao}\label{sec:resultados}
+
+\subsection{Impacto do pr\'e-processamento}
+
+Para isolar o efeito do pr\'e-processamento, os quatro classificadores supervisionados foram avaliados com
+hiperpar\^ametros padr\~ao sob quatro configura\c{c}\~oes (Tabela~\ref{tab:impacto}).
+
+\begin{table}[H]
+\centering
+\small
+\caption{F1 m\'edio (valida\c{c}\~ao cruzada de 10 dobras, treino) por configura\c{c}\~ao de pr\'e-processamento,
+com hiperpar\^ametros padr\~ao.}
+\label{tab:impacto}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Modelo} & \textbf{Sem padroniza\c{c}\~ao} & \textbf{Padroniza\c{c}\~ao} & \textbf{+ PCA 95\%} & \textbf{+ LDA} \\
+\midrule
+Regress\~ao Log\'istica & 0,933 & 0,967 & \textbf{0,973} & 0,951 \\
+SVM (RBF) & 0,875 & 0,960 & \textbf{0,960} & 0,951 \\
+KNN ($k=5$) & 0,903 & 0,945 & \textbf{0,953} & 0,949 \\
+\'Arvore de Decis\~ao & 0,887 & 0,887 & 0,902 & \textbf{0,933} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+A padroniza\c{c}\~ao foi decisiva para o SVM (F1 de 0,875 para 0,960) e para o KNN (0,903 para 0,945), modelos que
+dependem de dist\^ancias e por isso seriam dominados pelos atributos de maior escala, como \textit{area}. A \'Arvore de
+Decis\~ao n\~ao muda com a padroniza\c{c}\~ao, pois s\'o compara cada atributo com um limiar. Em compensa\c{c}\~ao, ela
+\'e o modelo que mais ganha com o LDA (0,887 para 0,933): um \'unico corte na dire\c{c}\~ao discriminante resume uma
+fronteira linear que a \'arvore teria de aproximar com v\'arios cortes ``em escada''. O PCA trouxe ganhos pequenos
+para Regress\~ao Log\'istica e KNN, porque remove a redund\^ancia entre atributos colineares e reduz o ru\'ido.
+
+\subsection{Ajuste de hiperpar\^ametros e valida\c{c}\~ao cruzada}
+
+A Tabela~\ref{tab:grid} mostra os melhores hiperpar\^ametros encontrados, e a Tabela~\ref{tab:cv} mostra a
+valida\c{c}\~ao cruzada de 10 dobras dos modelos ajustados.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Resultado do \textit{GridSearchCV} (F1 m\'edio na valida\c{c}\~ao cruzada de 5 dobras).}
+\label{tab:grid}
+\begin{tabular}{lccp{7.3cm}}
+\toprule
+\textbf{Modelo} & \textbf{F1 (CV-5)} & \textbf{Comb.} & \textbf{Melhores hiperpar\^ametros} \\
+\midrule
+Regress\~ao Log\'istica & \textbf{0,970} & 20 & $C=0{,}1$, classes balanceadas, com PCA (10 comp.) \\
+SVM & 0,967 & 48 & \textit{kernel} RBF, $C=10$, $\gamma=$\textit{scale}, sem PCA \\
+KNN & 0,967 & 48 & $k=3$, dist\^ancia Manhattan, pesos uniformes, sem PCA \\
+\'Arvore de Decis\~ao & 0,924 & 60 & Gini, profundidade 5, m\'in. 5 amostras/folha, com PCA \\
+MLP & 0,970 & 40 & 1 camada oculta com 64 neur\^onios, $\alpha=10^{-4}$, taxa $10^{-2}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Valida\c{c}\~ao cruzada estratificada de 10 dobras no treino (m\'edia $\pm$ desvio-padr\~ao).}
+\label{tab:cv}
+\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Modelo} & \textbf{Acur\'acia} & \textbf{Precis\~ao} & \textbf{Recall} & \textbf{F1} & \textbf{AUC-ROC} \\
+\midrule
+Regress\~ao Log\'istica & \textbf{0,976} $\pm$ 0,023 & 0,977 $\pm$ 0,037 & 0,959 $\pm$ 0,046 & \textbf{0,967} $\pm$ 0,031 & 0,993 $\pm$ 0,011 \\
+SVM & 0,974 $\pm$ 0,016 & 0,967 $\pm$ 0,036 & \textbf{0,965} $\pm$ 0,039 & 0,965 $\pm$ 0,022 & 0,993 $\pm$ 0,011 \\
+KNN & 0,974 $\pm$ 0,033 & \textbf{0,987} $\pm$ 0,026 & 0,941 $\pm$ 0,074 & 0,962 $\pm$ 0,047 & 0,980 $\pm$ 0,026 \\
+\'Arvore de Decis\~ao & 0,938 $\pm$ 0,033 & 0,926 $\pm$ 0,049 & 0,912 $\pm$ 0,084 & 0,916 $\pm$ 0,047 & 0,956 $\pm$ 0,031 \\
+MLP & 0,974 $\pm$ 0,026 & 0,971 $\pm$ 0,038 & 0,959 $\pm$ 0,046 & 0,964 $\pm$ 0,035 & \textbf{0,994} $\pm$ 0,008 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Regress\~ao Log\'istica, SVM, KNN e MLP t\^em desempenhos muito pr\'oximos, com diferen\c{c}as menores que o
+desvio-padr\~ao entre as dobras (Figura~\ref{fig:cvbox}). A \'Arvore de Decis\~ao ficou claramente abaixo e \'e a
+mais inst\'avel. A \textbf{Regress\~ao Log\'istica} teve o maior F1 na busca e foi escolhida como modelo supervisionado
+principal: com desempenho equivalente, o modelo mais simples e mais interpret\'avel \'e prefer\'ivel. Para
+interpret\'a-lo, a mesma Regress\~ao Log\'istica (mesmos $C$ e pesos de classe) foi treinada sobre os 30 atributos
+originais, sem PCA. Como o PCA \'e uma transforma\c{c}\~ao linear, os coeficientes do modelo com PCA tamb\'em podem ser
+projetados de volta aos atributos originais. Os coeficientes (Figura~\ref{fig:interp}) mostram que valores maiores de \textit{worst texture}, \textit{worst radius},
+\textit{radius error} e dos atributos de per\'imetro, \'area e pontos c\^oncavos aumentam a probabilidade de
+malignidade, o que \'e coerente com o conhecimento cl\'inico de que c\'elulas malignas tendem a ter n\'ucleos maiores,
+mais irregulares e mais heterog\^eneos.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{14_cv_boxplot.png}
+\caption{Distribui\c{c}\~ao do F1 nas 10 dobras da valida\c{c}\~ao cruzada para cada modelo.}
+\label{fig:cvbox}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{08_interpretabilidade.png}
+\caption{Interpretabilidade: maiores coeficientes da Regress\~ao Log\'istica (esquerda) e dois primeiros n\'iveis
+de uma \'Arvore de Decis\~ao treinada sobre os atributos originais (direita).}
+\label{fig:interp}
+\end{figure}
+
+\textbf{Treinamento da MLP.} A rede escolhida (30 $\rightarrow$ 64 $\rightarrow$ 1, com 2.049 par\^ametros
+trein\'aveis) convergiu em 32 \'epocas, com parada antecipada pela valida\c{c}\~ao interna (Figura~\ref{fig:mlp}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{09_mlp_curvas.png}
+\caption{Curvas de treinamento da MLP: perda no treino e acur\'acia na valida\c{c}\~ao interna.}
+\label{fig:mlp}
+\end{figure}
+
+\subsection{K-Means}
+
+O maior Silhouette ocorreu em $k=2$ (0,343), o mesmo n\'umero de classes do problema (Figura~\ref{fig:kmeans}). Os
+dois grupos encontrados sem r\'otulo correspondem em boa parte \`a divis\~ao benigno/maligno ao longo da primeira
+componente principal (Figura~\ref{fig:kmeans_clusters}). A Tabela~\ref{tab:kmeans} resume as m\'etricas.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{10_kmeans_escolha_k.png}
+\caption{Escolha de $k$: m\'etodo do cotovelo (in\'ercia) e Silhouette m\'edio.}
+\label{fig:kmeans}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{11_kmeans_clusters.png}
+\caption{Grupos encontrados pelo K-Means sem r\'otulos (esquerda) e o diagn\'ostico real (direita), no plano das
+duas primeiras componentes principais.}
+\label{fig:kmeans_clusters}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\small
+\caption{M\'etricas do K-Means ($k=2$). As m\'etricas internas foram calculadas no treino; as externas, no teste.}
+\label{tab:kmeans}
+\begin{tabular}{lcc}
+\toprule
+\textbf{M\'etrica} & \textbf{30 atributos padronizados} & \textbf{PCA (10 componentes)} \\
+\midrule
+Silhouette ($\uparrow$) & 0,343 & 0,356 \\
+Davies-Bouldin ($\downarrow$) & 1,317 & 1,265 \\
+Calinski-Harabasz ($\uparrow$) & 215,1 & 231,3 \\
+ARI -- teste ($\uparrow$) & 0,617 & 0,617 \\
+Homogeneidade / Completude -- teste & 0,491 / 0,518 & 0,491 / 0,518 \\
+Acur\'acia ap\'os mapeamento -- teste & 0,895 & 0,895 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+O PCA melhorou as m\'etricas internas, ou seja, os grupos ficaram mais compactos e separados porque o ru\'ido das
+dimens\~oes de baixa vari\^ancia foi descartado. A parti\c{c}\~ao do teste, por\'em, foi id\^entica. O Silhouette
+moderado (0,34) mostra que os grupos se sobrep\~oem: os tumores formam um cont\'inuo, e n\~ao duas nuvens bem
+separadas. O ARI de 0,62 indica concord\^ancia substancial com o diagn\'ostico, um resultado not\'avel para um
+m\'etodo que nunca viu os r\'otulos e que confirma que a diferen\c{c}a entre benigno e maligno \'e a principal
+estrutura dos dados.
+
+\subsection{Avalia\c{c}\~ao final no conjunto de teste}
+
+A Tabela~\ref{tab:teste} compara todos os modelos nas 114 amostras de teste (72 benignas e 42 malignas), que n\~ao
+participaram de nenhuma escolha de modelo. As Figuras~\ref{fig:cm} e~\ref{fig:roc} mostram as matrizes de confus\~ao
+dos tr\^es paradigmas e as curvas ROC.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Desempenho no conjunto de teste (positivo = maligno). FN = falsos negativos; FP = falsos positivos.}
+\label{tab:teste}
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{llccccccc}
+\toprule
+\textbf{Modelo} & \textbf{Paradigma} & \textbf{Acur.} & \textbf{Prec.} & \textbf{Recall} & \textbf{F1} & \textbf{AUC} & \textbf{FN} & \textbf{FP} \\
+\midrule
+\textbf{Regress\~ao Log\'istica} & Supervisionado & \textbf{0,982} & \textbf{1,000} & \textbf{0,952} & \textbf{0,976} & \textbf{0,998} & \textbf{2} & \textbf{0} \\
+SVM (RBF) & Supervisionado & 0,974 & 1,000 & 0,929 & 0,963 & 0,993 & 3 & 0 \\
+KNN & Supervisionado & 0,965 & 1,000 & 0,905 & 0,950 & 0,974 & 4 & 0 \\
+\'Arvore de Decis\~ao & Supervisionado & 0,956 & 0,974 & 0,905 & 0,938 & 0,957 & 4 & 1 \\
+MLP & Deep Learning & 0,921 & 0,923 & 0,857 & 0,889 & 0,985 & 6 & 3 \\
+K-Means ($k=2$) & N\~ao superv. & 0,895 & 0,917 & 0,786 & 0,846 & -- & 9 & 3 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{12_matrizes_confusao.png}
+\caption{Matrizes de confus\~ao no teste dos tr\^es paradigmas.}
+\label{fig:cm}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.62\textwidth]{13_curvas_roc.png}
+\caption{Curvas ROC no conjunto de teste.}
+\label{fig:roc}
+\end{figure}
+
+\textbf{Compara\c{c}\~ao entre paradigmas.} O \textbf{supervisionado} (Regress\~ao Log\'istica) foi o melhor:
+acertou 112 das 114 amostras, sem nenhum falso positivo, e errou apenas dois malignos. A \textbf{MLP} empatou com ele
+na valida\c{c}\~ao cruzada (Tabela~\ref{tab:cv}) e teve AUC alta no teste (0,985), mas no limiar 0,5 errou 9 amostras.
+Para verificar se esse resultado era azar da inicializa\c{c}\~ao, a mesma arquitetura foi treinada com 20 sementes
+aleat\'orias (Figura~\ref{fig:seeds}): o F1 no teste variou de 0,914 a 0,988, com m\'edia de 0,959 $\pm$ 0,019. A
+execu\c{c}\~ao com a semente 42 ficou abaixo de todas as 20, e a m\'edia ficou pr\'oxima de SVM e KNN. Portanto, a MLP
+\'e competitiva, mas \textbf{mais inst\'avel}: com poucos dados, o \textit{early stopping} usa uma valida\c{c}\~ao
+interna de apenas 46 amostras, e pequenas mudan\c{c}as alteram o ponto de parada. Isso confirma, nesta base, a
+observa\c{c}\~ao de \citet{grinsztajn2022} de que redes neurais n\~ao trazem vantagem em dados tabulares pequenos. A
+MLP tem ainda 2.049 par\^ametros contra 11 da Regress\~ao Log\'istica (10 componentes mais o intercepto) e \'e muito
+menos interpret\'avel. O \textbf{n\~ao supervisionado} (K-Means) foi o pior classificador, o que \'e esperado porque
+ele n\~ao foi treinado para essa tarefa. Seu erro dominante foi o falso negativo (9 malignos atribu\'idos ao grupo
+benigno): os tumores malignos menores e mais regulares ficam mais pr\'oximos do centr\'oide benigno. Mesmo assim, o
+K-Means \'e \'util como ferramenta explorat\'oria e para validar que existe uma estrutura natural nos dados.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.62\textwidth]{17_mlp_sementes.png}
+\caption{Varia\c{c}\~ao do F1 da MLP no teste entre 20 sementes de inicializa\c{c}\~ao.}
+\label{fig:seeds}
+\end{figure}
+
+\subsection{An\'alise de erros}
+
+Das 114 amostras de teste, apenas \textbf{11} foram classificadas incorretamente por ao menos um dos cinco modelos
+supervisionados ou neurais; 8 delas s\~ao malignas. Uma \'unica amostra maligna (\#73) foi errada pelos cinco modelos:
+seus valores de \textit{worst area} (812), \textit{worst perimeter} (110) e \textit{worst concave points} (0,138)
+ficam entre as m\'edias das classes no treino (benignos: 562, 87 e 0,075; malignos: 1.442, 142 e 0,183), e a
+Regress\~ao Log\'istica lhe atribuiu probabilidade de malignidade de apenas 0,22. O segundo erro da Regress\~ao
+Log\'istica (\#205) teve probabilidade de 0,48, praticamente sobre o limiar. A Figura~\ref{fig:erros} mostra que os
+casos errados se concentram na \textbf{regi\~ao de fronteira} da proje\c{c}\~ao LDA, ou seja, s\~ao tumores malignos
+pequenos e regulares ou benignos grandes. Esses casos s\~ao intrinsecamente amb\'iguos com as 30 medidas
+dispon\'iveis e provavelmente exigiriam informa\c{c}\~ao adicional, como exames de imagem ou bi\'opsia por
+fragmento.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{15_erros_lda.png}
+\caption{Amostras de teste na proje\c{c}\~ao LDA; os c\'irculos pretos marcam as que foram erradas por ao menos
+um modelo.}
+\label{fig:erros}
+\end{figure}
+
+\textbf{Ajuste do limiar de decis\~ao.} Como o falso negativo \'e o erro mais grave, avaliou-se reduzir o limiar
+de 0,5. Para n\~ao usar o teste na escolha, o limiar foi escolhido por valida\c{c}\~ao cruzada no treino: o maior
+limiar com \textit{recall} $\geq$ 0,98 foi \textbf{0,30} (Figura~\ref{fig:limiar}). No teste, os falsos negativos
+ca\'iram de 2 para 1 (\textit{recall} de 0,952 para 0,976), enquanto os falsos positivos subiram de 0 para 5
+(precis\~ao de 1,000 para 0,891). Esse \'e um \textit{trade-off} cl\'inico: um falso positivo leva a um exame
+complementar, e um falso negativo pode atrasar o tratamento de um c\^ancer. A escolha do limiar deve ser feita com
+especialistas m\'edicos, e n\~ao apenas pela equipe t\'ecnica.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.65\textwidth]{16_limiar.png}
+\caption{Precis\~ao, \textit{recall} e F1 em fun\c{c}\~ao do limiar (valida\c{c}\~ao cruzada no treino).}
+\label{fig:limiar}
+\end{figure}
+
+\subsection{Discuss\~ao geral}
+
+Os resultados mostram que, neste problema, a \textbf{qualidade dos atributos} e o \textbf{pr\'e-processamento} pesam
+mais que a complexidade do modelo. Como o LDA mostrou, o problema \'e quase linearmente separ\'avel, e por isso um
+modelo linear regularizado alcan\c{c}a o teto de desempenho. Os resultados s\~ao compat\'iveis com os da literatura
+(97--99\% de acur\'acia; \citealp{uci_wdbc,akay2009,agarap2018}). Diferen\c{c}as de 1 ou 2 pontos percentuais entre
+trabalhos devem ser lidas com cautela: em um teste de 114 amostras, cada amostra vale 0,9 ponto percentual de
+acur\'acia, e a valida\c{c}\~ao cruzada mostrou desvios-padr\~ao de 2 a 3 pontos.
+
+% ---------------------------------------------------------------------
+\section{An\'alise \'Etica e de Impacto Social}\label{sec:etica}
+
+\textbf{Apoio, n\~ao substitui\c{c}\~ao.} Um sistema como este deve ser usado como \textbf{segunda opini\~ao} para o
+patologista, nunca como diagn\'ostico aut\^onomo. A responsabilidade cl\'inica permanece com o profissional de
+sa\'ude. No Brasil, um software com finalidade diagn\'ostica \'e enquadrado como \textit{software} como dispositivo
+m\'edico e precisa ser regularizado na ANVISA \citep{anvisa2022}, o que exige evid\^encias de seguran\c{c}a e
+desempenho cl\'inico muito al\'em de um experimento acad\^emico.
+
+\textbf{Custo assim\'etrico dos erros.} Um falso negativo pode atrasar o tratamento de um c\^ancer, enquanto um falso
+positivo gera ansiedade e exames adicionais. Por isso, m\'etricas como a acur\'acia sozinha s\~ao insuficientes. O
+sistema deve ser calibrado para priorizar o \textit{recall}, e essa escolha deve ser transparente.
+
+\textbf{Vieses nos dados e generaliza\c{c}\~ao.} A base tem 569 casos de uma \'unica institui\c{c}\~ao dos EUA,
+coletados h\'a mais de 30 anos, sem dados demogr\'aficos. N\~ao h\'a garantia de que o desempenho se mantenha em
+popula\c{c}\~oes com outra composi\c{c}\~ao \'etnica e et\'aria, como a brasileira, nem com outros protocolos de
+lâmina, microsc\'opios ou \textit{softwares} de segmenta\c{c}\~ao (\textit{dataset shift}). H\'a exemplos documentados
+de algoritmos de sa\'ude que reproduziram desigualdades presentes nos dados \citep{obermeyer2019}. Antes de qualquer
+uso, seria necess\'aria uma valida\c{c}\~ao externa com dados locais e uma an\'alise de desempenho por subgrupo
+\citep{rajkomar2018}.
+
+\textbf{Transpar\^encia e explicabilidade.} A escolha da Regress\~ao Log\'istica tamb\'em tem motiva\c{c}\~ao
+\'etica: seus coeficientes permitem explicar ao m\'edico \textit{por que} um caso foi considerado suspeito, por
+exemplo n\'ucleos grandes e com contorno irregular. Modelos ``caixa-preta'', como a MLP, dificultam essa
+explica\c{c}\~ao e a auditoria.
+
+\textbf{Privacidade.} A base \'e p\'ublica e anonimizada e n\~ao cont\'em dados pessoais identific\'aveis. Em uma
+aplica\c{c}\~ao real, dados de sa\'ude s\~ao \textbf{dados pessoais sens\'iveis} segundo a LGPD \citep{lgpd2018} e
+exigem base legal adequada, minimiza\c{c}\~ao, seguran\c{c}a da informa\c{c}\~ao e controle de acesso.
+
+\textbf{Impacto social positivo.} Com valida\c{c}\~ao adequada, ferramentas desse tipo podem reduzir a variabilidade
+entre observadores, priorizar casos suspeitos em filas de laudo e ampliar o acesso a uma an\'alise de qualidade em
+regi\~oes com poucos especialistas.
+
+% ---------------------------------------------------------------------
+\section{Conclus\~ao e Trabalhos Futuros}\label{sec:conclusao}
+
+Este trabalho desenvolveu um sistema completo de reconhecimento de padr\~oes para classificar tumores de mama a
+partir de atributos extra\'idos de imagens de PAAF. As principais conclus\~oes s\~ao:
+\begin{enumerate}
+\item A EDA mostrou uma base limpa, mas com escalas heterog\^eneas e forte multicolinearidade. A
+\textbf{padroniza\c{c}\~ao} foi essencial para os modelos baseados em dist\^ancia (o F1 do SVM subiu de 0,875 para
+0,960), e o \textbf{PCA} reduziu 30 atributos a 10 componentes mantendo 95\% da vari\^ancia.
+\item O \textbf{LDA} mostrou que o problema \'e quase linearmente separ\'avel, o que explica o desempenho da
+\textbf{Regress\~ao Log\'istica}, o melhor modelo no teste (acur\'acia de 98,2\%, F1 de 0,976, AUC de 0,998, com
+dois falsos negativos e nenhum falso positivo).
+\item A \textbf{MLP} empatou com os modelos cl\'assicos na valida\c{c}\~ao cruzada, mas foi menos est\'avel e menos
+interpret\'avel. Em dados tabulares pequenos, a complexidade adicional n\~ao se pagou.
+\item O \textbf{K-Means}, sem r\'otulos, reencontrou a estrutura benigno/maligno (ARI = 0,62), mas n\~ao serve como
+classificador, por causa dos muitos falsos negativos.
+\item Os erros se concentram em casos de fronteira, e o \textbf{limiar de decis\~ao} \'e um par\^ametro cl\'inico, e
+n\~ao apenas t\'ecnico.
+\end{enumerate}
+
+\textbf{Li\c{c}\~oes aprendidas.} (i) Construir o pr\'e-processamento dentro de \textit{pipelines} \'e indispens\'avel
+para evitar vazamento de dados; (ii) a avalia\c{c}\~ao em uma \'unica divis\~ao treino/teste pode enganar, como
+mostrou a varia\c{c}\~ao da MLP entre sementes; (iii) o modelo mais simples que resolve bem o problema costuma ser a
+melhor escolha, sobretudo em sa\'ude, onde a interpretabilidade importa.
+
+\textbf{Trabalhos futuros.} (i) Validar o sistema em uma base externa, idealmente brasileira; (ii) trabalhar
+diretamente com as imagens usando redes convolucionais (CNN) e aprendizado por transfer\^encia; (iii) calibrar as
+probabilidades (por exemplo, com \textit{Platt scaling}) e usar t\'ecnicas de explicabilidade local, como SHAP;
+(iv) avaliar m\'etodos de \textit{ensemble}; e (v) desenvolver uma interface web simples para demonstra\c{c}\~ao do
+sistema.
+
+% ---------------------------------------------------------------------
+\bibliographystyle{plainnat-pt}
+\bibliography{referencias}
+
+\end{document}

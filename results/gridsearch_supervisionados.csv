@@ -1,0 +1,5 @@
+Modelo,F1 (CV 5 dobras),Combinações testadas,Melhores hiperparâmetros
+Regressão Logística,0.9704939612562622,20,"{'C': 0.1, 'class_weight': 'balanced', 'reduce': 'PCA 95%'}"
+SVM,0.9674103219883271,48,"{'C': 10, 'gamma': 'scale', 'kernel': 'rbf', 'reduce': 'nenhuma'}"
+KNN,0.966707720140556,48,"{'n_neighbors': 3, 'p': 1, 'weights': 'uniform', 'reduce': 'nenhuma'}"
+Árvore de Decisão,0.9235281727038431,60,"{'criterion': 'gini', 'max_depth': 5, 'min_samples_leaf': 5, 'reduce': 'PCA 95%'}"
